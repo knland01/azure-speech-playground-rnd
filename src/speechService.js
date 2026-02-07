@@ -1,4 +1,6 @@
-import * as SpeechSDK from 'microsoft-cognitiveservices-speech-sdk';
+import * as SpeechSDK from 'microsoft-cognitiveservices-speech-sdk'; 
+// imports Azure Speech SDK module - puts everything under SpeechSDK namespace
+// ... so you can call SpeechSDK.SpeechConfig, SpeechSDK.SpeechRecognizer
 
 const speechKey = import.meta.env.VITE_AZURE_SPEECH_KEY;
 const speechRegion = import.meta.env.VITE_AZURE_SPEECH_REGION;
@@ -14,14 +16,14 @@ export function isConfigured() {
 /**
  * Create Speech Config for Azure Speech Service
  */
-function createSpeechConfig() {
+function createSpeechConfig() {  // Helper function = build Speech SDK config object
   if (!isConfigured()) {
-    throw new Error('Azure Speech Service is not configured. Please update your .env file.');
-  }
+    throw new Error('Azure Speech Service is not configured. Please update your .env file.'); 
+  } // throws error if .env vars aren't set - avoids calling SDK with missing credentials
 
-  let speechConfig;
+  let speechConfig; // declares variable that will hold the config object.
   
-  if (customEndpoint) {
+  if (customEndpoint) {  // if a custom endpoint was declared -- then use it
     speechConfig = SpeechSDK.SpeechConfig.fromEndpoint(
       new URL(customEndpoint),
       speechKey
@@ -30,7 +32,7 @@ function createSpeechConfig() {
     speechConfig = SpeechSDK.SpeechConfig.fromSubscription(speechKey, speechRegion);
   }
 
-  return speechConfig;
+  return speechConfig; // returns the created config object
 }
 
 /**
@@ -41,28 +43,41 @@ function createSpeechConfig() {
  * @param {function} onError - Callback for errors
  * @returns {object} - Object with stop() method
  */
-export function startSpeechToText(language, onRecognizing, onRecognized, onError) {
-  const speechConfig = createSpeechConfig();
-  speechConfig.speechRecognitionLanguage = language;
 
-  const audioConfig = SpeechSDK.AudioConfig.fromDefaultMicrophoneInput();
-  const recognizer = new SpeechSDK.SpeechRecognizer(speechConfig, audioConfig);
+// [BELOW] exports a function that starts continuous speech recognition from the microphone.
+export function startSpeechToText(language, onRecognizing, onRecognized, onError) { 
+  const speechConfig = createSpeechConfig();  // builds the Speech SDK config 
+  speechConfig.speechRecognitionLanguage = language; // whatever language is selected in the dropdown menu
 
+  const audioConfig = SpeechSDK.AudioConfig.fromDefaultMicrophoneInput(); // use the computer's default microphone
+  const recognizer = new SpeechSDK.SpeechRecognizer(speechConfig, audioConfig); 
+  // ... Creates a speech recognizer that combines speechConfig & audioConfig
+
+// -----------------------------------------------------------------------------------------------------------------  
+// Registers a handler for the recognizing event: 
+// ... this fires while the user is still speaking, producing partial results (interim text)
   recognizer.recognizing = (s, e) => {
-    if (e.result.reason === SpeechSDK.ResultReason.RecognizingSpeech) {
-      onRecognizing(e.result.text);
+    // console.log("recognizing reason:", e.result.reason, "text:", e.result.text);
+    if (e.result.reason === SpeechSDK.ResultReason.RecognizingSpeech) {  // checks that SDK in "currently recognizing speech" state
+      onRecognizing(e.result.text);  // calls your callback (onRecognizing) with the interim text, so the UI can display the "live" transcript
     }
   };
 
+// -----------------------------------------------------------------------------------------------------------------
+// Registers a handler for the recognized event: fires when the recognizer has a final result for a phrase/segment
   recognizer.recognized = (s, e) => {
-    if (e.result.reason === SpeechSDK.ResultReason.RecognizedSpeech) {
-      onRecognized(e.result.text);
-    } else if (e.result.reason === SpeechSDK.ResultReason.NoMatch) {
+    // console.log("recognized reason:", e.result.reason, "text:", e.result.text);
+
+    if (e.result.reason === SpeechSDK.ResultReason.RecognizedSpeech) { // if the SDK successfully recognized speech and produced final text...
+      onRecognized(e.result.text);          // ... send that final text to your onRecognized callback (your UI appends it to the transcript)
+    } else if (e.result.reason === SpeechSDK.ResultReason.NoMatch) { 
       console.log('No speech could be recognized');
     }
   };
 
   recognizer.canceled = (s, e) => {
+    // console.log("canceled reason:", e.reason, "error:", e.errorDetails, "code:", e.errorCode);
+
     if (e.reason === SpeechSDK.CancellationReason.Error) {
       onError(`Error: ${e.errorDetails}`);
     }
@@ -73,6 +88,7 @@ export function startSpeechToText(language, onRecognizing, onRecognized, onError
     recognizer.stopContinuousRecognitionAsync();
   };
 
+  // Begins continuous mic listening. "Continuous" means it keeps listening until you stop it.
   recognizer.startContinuousRecognitionAsync(
     () => console.log('Speech recognition started'),
     (err) => onError(`Could not start recognition: ${err}`)
@@ -80,7 +96,9 @@ export function startSpeechToText(language, onRecognizing, onRecognized, onError
 
   return {
     stop: () => {
-      return new Promise((resolve, reject) => {
+      // Azure Speech SDK uses callback-based asynb APIs - but modern React code prefers async / await 
+      // ... mismatched styles ---> wrap callbacks in a Promise
+      return new Promise((resolve, reject) => { 
         recognizer.stopContinuousRecognitionAsync(
           () => {
             recognizer.close();
@@ -104,9 +122,9 @@ export function startSpeechToText(language, onRecognizing, onRecognized, onError
  */
 export function textToSpeech(text, voiceName, onStart, onComplete, onError) {
   const speechConfig = createSpeechConfig();
-  speechConfig.speechSynthesisVoiceName = voiceName;
+  speechConfig.speechSynthesisVoiceName = voiceName; // determined from voice dropdown menu in UI
 
-  const audioConfig = SpeechSDK.AudioConfig.fromDefaultSpeakerOutput();
+  const audioConfig = SpeechSDK.AudioConfig.fromDefaultSpeakerOutput();    // use the default computer speakers
   const synthesizer = new SpeechSDK.SpeechSynthesizer(speechConfig, audioConfig);
 
   onStart();

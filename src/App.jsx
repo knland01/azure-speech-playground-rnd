@@ -1,33 +1,37 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef } from 'react'; // Pulls React + two React hooks: useState, useRef
+// useState: lets the component store values that change over time (and re-render the UI)
+// useRef: lets you store a value that persists across renders without triggering a re-render 
+// ...     - good for "handles" to external objects like recognizers.
 import {
-  isConfigured,
-  startSpeechToText,
-  textToSpeech,
-  sttLanguages,
-  ttsVoices,
+  isConfigured,                  // checks if Azure keys/region exist in .env
+  startSpeechToText,             // starts microphone + recognition, returns something you can stop 
+  textToSpeech,                  // speaks text using a voce
+  sttLanguages,                  // list of language options for STT dropdown
+  ttsVoices,                     // list of voice options for TTS dropdown
 } from './speechService';
 
-function App() {
-  // STT State
-  const [isRecording, setIsRecording] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [interimTranscript, setInterimTranscript] = useState('');
+function App() {                 // React functional component. Everything inside runs on each render.
+ // STT State
+  const [isRecording, setIsRecording] = useState(false);           // Tracks whether recording is currently active.
+  const [transcript, setTranscript] = useState('');                // Stores finalized recognized speech that you want to keep.
+  const [interimTranscript, setInterimTranscript] = useState('');  // Stores "partial" speech results while the user is still talking.
   const [sttLanguage, setSttLanguage] = useState(
     import.meta.env.VITE_DEFAULT_LANGUAGE || 'en-US'
-  );
-  const recognizerRef = useRef(null);
+  );                                                               // Chosen language for STT (reads .env VITE_DEFAULT_LANGUAGE, else 'en-US')
+  const recognizerRef = useRef(null);                              // Ref to store the STT recognizer "controller" returned by startSpeechToText.
+                                                                   // .... Use this to stop recognition later w/out losing the reference on re-render
 
   // TTS State
-  const [ttsText, setTtsText] = useState('Hello! Welcome to Azure Speech Playground. This is a test of the text-to-speech functionality.');
+  const [ttsText, setTtsText] = useState('Hello! Welcome to Azure Speech Playground. This is a test of the text-to-speech functionality.'); 
   const [selectedVoice, setSelectedVoice] = useState('en-US-JennyNeural');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const synthesizerRef = useRef(null);
 
   // Status messages
-  const [sttStatus, setSttStatus] = useState(null);
+  const [sttStatus, setSttStatus] = useState(null);                // These hold objects {type: 'error' | 'info' | 'success', message: '...'} 
   const [ttsStatus, setTtsStatus] = useState(null);
 
-  const configured = isConfigured();
+  const configured = isConfigured();                // Runs every render - boolean used to show/hide warning banner, disable buttons if keys are missing.
 
   // Speech to Text handlers
   const handleStartRecording = () => {
